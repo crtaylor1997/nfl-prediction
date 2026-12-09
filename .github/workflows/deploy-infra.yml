@@ -1,0 +1,36 @@
+name: Deploy Infrastructure
+
+on:
+  push:
+    branches:
+      - development
+      - main
+    paths:
+      - "infra/**"
+      - ".github/workflows/deploy-infra.yml"
+      - ".github/workflows/reusable-terraform.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-dev:
+    name: Deploy DEV
+    if: github.ref == 'refs/heads/development'
+    uses: ./.github/workflows/reusable-terraform.yml
+    with:
+      environment: dev
+      working_directory: infra/dev
+      apply: true
+
+  deploy-prd:
+    name: Deploy PRD
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/reusable-terraform.yml
+    with:
+      environment: prd
+      working_directory: infra/prd
+      apply: true
