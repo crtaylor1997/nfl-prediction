@@ -35,10 +35,12 @@ module "function_app" {
   runtime_version        = "3.11"
   maximum_instance_count = 100
 
-  # Read by the function code. The timer trigger can use the schedule as
-  # schedule="%PREDICTION_SCHEDULE%" (NCRONTAB, UTC).
+  # The website's button calls POST /api/simulate from the browser.
+  cors_allowed_origins = [trimsuffix(module.static_website.website_url, "/")]
+
+  # Read by the function code.
   app_settings = {
-    "PREDICTION_SCHEDULE"    = "0 0 12 * * *"
+    "COOLDOWN_MINUTES"       = "10"
     "SITE_STORAGE_ACCOUNT"   = module.static_website.storage_account_name
     "SITE_BLOB_ENDPOINT"     = module.static_website.blob_endpoint
     "SITE_STAGING_CONTAINER" = module.static_website.staging_container_name
@@ -48,9 +50,24 @@ module "function_app" {
   tags = module.tags.tags
 }
 
+locals {
+  # Object ID of the GitHub Actions service principal (github-databricks-infra).
+  # Hardcoded rather than read from azurerm_client_config so a local apply
+  # doesn't move this assignment to whoever ran Terraform.
+  github_runner_object_id = "c573d148-d3e1-43df-959f-ccd2d85e9f31"
+}
+
 # Lets the function write to staging, validate, then publish into $web.
 resource "azurerm_role_assignment" "function_site_writer" {
   scope                = module.static_website.storage_account_id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = module.function_app.identity_principal_id
+}
+
+# Lets the deploy pipeline upload the website files into $web.
+resource "azurerm_role_assignment" "runner_site_deployer" {
+  scope                = module.static_website.storage_account_id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = local.github_runner_object_id
+  principal_type       = "ServicePrincipal"
 }
