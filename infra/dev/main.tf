@@ -75,3 +75,11 @@ resource "azurerm_role_assignment" "runner_site_deployer" {
   principal_id         = local.github_runner_object_id
   principal_type       = "ServicePrincipal"
 }
+
+# One-time migration: the existing dev Function App was created with
+# azurerm_function_app_flex_consumption. Import it into the azapi resource so it
+# is updated in place, not recreated. Safe to delete after the first apply.
+import {
+  to = module.function_app.azapi_resource.function_app
+  id = "${data.azurerm_resource_group.this.id}/providers/Microsoft.Web/sites/func-nflpred-christian-dev"
+}

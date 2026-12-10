@@ -231,7 +231,10 @@ nfl-prediction/
 
 **`function_app`**
 * Flex Consumption plan (`FC1`, Linux, Python 3.11)
-* Function App with HTTPS only, TLS 1.2, CORS limited to the website's origin
+* Function App with HTTPS only, TLS 1.2, CORS limited to the website's origin. Created with the `azapi` provider
+  rather than `azurerm_function_app_flex_consumption`, which injects an `AzureWebJobsStorage` connection string with an
+  empty key when storage uses a managed identity and makes the host fail with 403s
+  ([azurerm #29149](https://github.com/hashicorp/terraform-provider-azurerm/issues/29149))
 * Host storage account with shared keys disabled and an `app-package` deployment container
 * User-assigned managed identity with Blob, Queue and Table data roles on the host storage
 * Log Analytics workspace and Application Insights
