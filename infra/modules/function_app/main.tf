@@ -128,9 +128,19 @@ resource "azurerm_function_app_flex_consumption" "this" {
   site_config {
     application_insights_connection_string = azurerm_application_insights.this.connection_string
     minimum_tls_version                    = "1.2"
+
+    cors {
+      allowed_origins     = var.cors_allowed_origins
+      support_credentials = false
+    }
   }
 
   tags = var.tags
+
+  lifecycle {
+    # Azure adds this tag to link the app to Application Insights.
+    ignore_changes = [tags["hidden-link: /app-insights-resource-id"]]
+  }
 
   depends_on = [
     azurerm_role_assignment.storage_blob_owner,

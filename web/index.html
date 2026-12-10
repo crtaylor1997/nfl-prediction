@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NFL Game Predictions</title>
+  <meta name="description" content="Monte Carlo predictions for the next week of NFL games, validated before publishing.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <div>
+        <h1>NFL Game Predictions</h1>
+        <p class="subtitle" id="subtitle">Loading latest predictions…</p>
+      </div>
+      <div class="run">
+        <button id="run-btn" type="button">Run simulation</button>
+        <p class="run-status" id="run-status" role="status" aria-live="polite"></p>
+      </div>
+    </header>
+
+    <section id="validation" class="validation" hidden>
+      <details>
+        <summary id="validation-summary"></summary>
+        <ul id="validation-checks"></ul>
+        <p class="note">Each run is written to a private staging location, read back, and checked. Only runs that pass
+          every check are published here; a failed run leaves the previous predictions in place.</p>
+      </details>
+    </section>
+
+    <section aria-labelledby="games-heading">
+      <h2 id="games-heading">Games</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Matchup</th>
+              <th scope="col" class="prob-col">Win probability</th>
+              <th scope="col" class="num">Projected score</th>
+              <th scope="col" class="num">Model line</th>
+              <th scope="col" class="num">Market line</th>
+            </tr>
+          </thead>
+          <tbody id="games-body">
+            <tr><td colspan="5" class="empty">No predictions yet. Click <strong>Run simulation</strong>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="model" aria-labelledby="model-heading">
+      <h2 id="model-heading">How the model works</h2>
+      <div class="stats" id="model-stats"></div>
+      <ol class="steps">
+        <li><strong>Data.</strong> Schedules and final scores for this season and last, from nflverse.</li>
+        <li><strong>Ratings.</strong> An offense and defense rating per team plus home-field advantage, fit by weighted
+          least squares. Recent games count more; opponents' strength is accounted for.</li>
+        <li><strong>Calibration.</strong> Each past week is re-predicted using only earlier games. The simulation's
+          randomness is set to match that out-of-sample error so probabilities aren't overconfident.</li>
+        <li><strong>Simulation.</strong> Each game is played thousands of times with correlated random scores. Ties go
+          to an overtime coin flip, so the two win probabilities always add up to 100%.</li>
+      </ol>
+    </section>
+
+    <footer>Data: <a href="https://github.com/nflverse/nflverse-data">nflverse</a>. Lines show the favored team and how
+      many points it is favored by; market line is the betting spread.</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
