@@ -1,13 +1,13 @@
 output "function_app_name" {
-  value = azurerm_function_app_flex_consumption.this.name
+  value = azapi_resource.function_app.name
 }
 
 output "function_app_id" {
-  value = azurerm_function_app_flex_consumption.this.id
+  value = azapi_resource.function_app.id
 }
 
 output "function_app_default_hostname" {
-  value = azurerm_function_app_flex_consumption.this.default_hostname
+  value = azapi_resource.function_app.output.properties.defaultHostName
 }
 
 output "storage_account_name" {

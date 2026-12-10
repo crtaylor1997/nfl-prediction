@@ -7,6 +7,10 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
   }
 }
 
@@ -18,3 +22,7 @@ provider "azurerm" {
   # scripts/bootstrap.ps1 registers the ones this config needs.
   resource_provider_registrations = "none"
 }
+
+# Used for the Function App (see modules/function_app/main.tf). Authenticates
+# with the same ARM_* environment variables / Azure CLI login as azurerm.
+provider "azapi" {}

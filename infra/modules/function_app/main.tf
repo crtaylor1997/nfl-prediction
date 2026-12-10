@@ -92,59 +92,101 @@ resource "azurerm_service_plan" "this" {
   tags = var.tags
 }
 
-resource "azurerm_function_app_flex_consumption" "this" {
-  name                = local.function_app_name
-  resource_group_name = var.resource_group_name
-  location            = var.location
-  service_plan_id     = azurerm_service_plan.this.id
+data "azurerm_resource_group" "this" {
+  name = var.resource_group_name
+}
 
-  storage_container_type            = "blobContainer"
-  storage_container_endpoint        = "${azurerm_storage_account.this.primary_blob_endpoint}${azurerm_storage_container.deployments.name}"
-  storage_authentication_type       = "UserAssignedIdentity"
-  storage_user_assigned_identity_id = azurerm_user_assigned_identity.this.id
+locals {
+  app_settings = merge(
+    {
+      # Identity-based host storage (shared keys are disabled on the account).
+      # There must be NO plain "AzureWebJobsStorage" setting, or the host uses it instead.
+      "AzureWebJobsStorage__accountName"      = azurerm_storage_account.this.name
+      "AzureWebJobsStorage__credential"       = "managedidentity"
+      "AzureWebJobsStorage__clientId"         = azurerm_user_assigned_identity.this.client_id
+      "APPLICATIONINSIGHTS_CONNECTION_STRING" = azurerm_application_insights.this.connection_string
+    },
+    var.app_settings,
+  )
+}
 
-  runtime_name           = var.runtime_name
-  runtime_version        = var.runtime_version
-  maximum_instance_count = var.maximum_instance_count
-  instance_memory_in_mb  = var.instance_memory_in_mb
-
-  https_only = true
+# Created with azapi rather than azurerm_function_app_flex_consumption: azurerm
+# (as of 4.81) silently injects AzureWebJobsStorage and
+# DEPLOYMENT_STORAGE_CONNECTION_STRING with an empty AccountKey when storage uses
+# a managed identity, which makes the host fail with 403 AuthenticationFailed.
+# https://github.com/hashicorp/terraform-provider-azurerm/issues/29149
+# azapi sends exactly the settings below.
+resource "azapi_resource" "function_app" {
+  type      = "Microsoft.Web/sites@2024-04-01"
+  name      = local.function_app_name
+  parent_id = data.azurerm_resource_group.this.id
+  location  = var.location
 
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.this.id]
   }
 
-  app_settings = merge(
-    {
-      # Identity-based host storage (shared keys are disabled on the account).
-      "AzureWebJobsStorage__accountName" = azurerm_storage_account.this.name
-      "AzureWebJobsStorage__credential"  = "managedidentity"
-      "AzureWebJobsStorage__clientId"    = azurerm_user_assigned_identity.this.client_id
-    },
-    var.app_settings,
-  )
+  body = {
+    kind = "functionapp,linux"
+    properties = {
+      # Azure returns "serverfarms" in lower case; match it to avoid a diff on every plan.
+      serverFarmId = replace(azurerm_service_plan.this.id, "Microsoft.Web/serverFarms", "Microsoft.Web/serverfarms")
+      reserved     = true # Linux
+      httpsOnly    = true
 
-  site_config {
-    application_insights_connection_string = azurerm_application_insights.this.connection_string
-    minimum_tls_version                    = "1.2"
+      siteConfig = {
+        minTlsVersion = "1.2"
+        cors = {
+          allowedOrigins     = var.cors_allowed_origins
+          supportCredentials = false
+        }
+        appSettings = [for name, value in local.app_settings : { name = name, value = value }]
+      }
 
-    cors {
-      allowed_origins     = var.cors_allowed_origins
-      support_credentials = false
+      functionAppConfig = {
+        deployment = {
+          storage = {
+            type  = "blobContainer"
+            value = "${azurerm_storage_account.this.primary_blob_endpoint}${azurerm_storage_container.deployments.name}"
+            authentication = {
+              type                           = "UserAssignedIdentity"
+              userAssignedIdentityResourceId = azurerm_user_assigned_identity.this.id
+            }
+          }
+        }
+        scaleAndConcurrency = {
+          maximumInstanceCount = var.maximum_instance_count
+          instanceMemoryMB     = var.instance_memory_in_mb
+        }
+        runtime = {
+          name    = var.runtime_name
+          version = var.runtime_version
+        }
+      }
     }
   }
 
-  tags = var.tags
+  # Azure adds the hidden-link tag itself; declaring it avoids a diff on every plan.
+  tags = merge(var.tags, {
+    "hidden-link: /app-insights-resource-id" = azurerm_application_insights.this.id
+  })
 
-  lifecycle {
-    # Azure adds this tag to link the app to Application Insights.
-    ignore_changes = [tags["hidden-link: /app-insights-resource-id"]]
-  }
+  response_export_values = ["properties.defaultHostName"]
 
   depends_on = [
     azurerm_role_assignment.storage_blob_owner,
     azurerm_role_assignment.storage_queue_contributor,
     azurerm_role_assignment.storage_table_contributor,
   ]
+}
+
+# The app used to be azurerm_function_app_flex_consumption.this. Forget that
+# state entry without deleting the app; the env roots import it into azapi.
+removed {
+  from = azurerm_function_app_flex_consumption.this
+
+  lifecycle {
+    destroy = false
+  }
 }
