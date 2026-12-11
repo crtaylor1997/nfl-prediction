@@ -80,10 +80,22 @@ jobs:
           echo "::error::Function 'simulate' was not indexed. Check Application Insights for import errors."
           exit 1
 
+      # `az functionapp show` nests defaultHostName under `properties` for Flex
+      # Consumption apps, so read the raw ARM resource instead.
+      - name: Resolve function hostname
+        run: |
+          host=$(az resource show -g "$RESOURCE_GROUP" -n "$FUNCTION_APP" \
+            --resource-type Microsoft.Web/sites --query properties.defaultHostName -o tsv)
+          if [ -z "$host" ]; then
+            echo "::error::Could not read the hostname of $FUNCTION_APP"
+            exit 1
+          fi
+          echo "Function host: $host"
+          echo "FUNCTION_HOST=$host" >> "$GITHUB_ENV"
+
       - name: Publish website
         run: |
-          host=$(az functionapp show -g "$RESOURCE_GROUP" -n "$FUNCTION_APP" --query defaultHostName -o tsv)
-          echo "{\"apiBase\": \"https://$host\"}" > web/config.json
+          echo "{\"apiBase\": \"https://$FUNCTION_HOST\"}" > web/config.json
           az storage blob upload-batch \
             --auth-mode login \
             --account-name "$SITE_ACCOUNT" \
@@ -96,8 +108,12 @@ jobs:
 
       - name: Smoke test
         run: |
-          host=$(az functionapp show -g "$RESOURCE_GROUP" -n "$FUNCTION_APP" --query defaultHostName -o tsv)
-          status=$(curl -s -o response.json -w '%{http_code}' -X POST --max-time 240 "https://$host/api/simulate")
+          # Don't let a curl failure (DNS, timeout) end the step before it's reported.
+          status=$(curl -s -o response.json -w '%{http_code}' -X POST --max-time 240 \
+            "https://$FUNCTION_HOST/api/simulate") || {
+            echo "::error::Could not reach https://$FUNCTION_HOST/api/simulate (curl exit $?)"
+            exit 1
+          }
           echo "HTTP $status"
           head -c 600 response.json; echo
           if [ "$status" = "404" ]; then
