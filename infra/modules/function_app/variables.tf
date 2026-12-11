@@ -46,6 +46,12 @@ variable "log_retention_days" {
   default = 30
 }
 
+variable "cors_allowed_origins" {
+  description = "Browser origins allowed to call the function (the static website), without a trailing slash."
+  type        = list(string)
+  default     = []
+}
+
 variable "app_settings" {
   description = "Additional application settings for the function app."
   type        = map(string)

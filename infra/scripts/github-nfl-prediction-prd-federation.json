@@ -1,7 +1,7 @@
 {
   "name": "github-nfl-prediction-prd",
   "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:crtaylor1997/nfl-prediction:environment:prd",
+  "subject": "repo:crtaylor1997@77458425/nfl-prediction@1490426884:environment:prd",
   "description": "GitHub Actions access for PRD",
   "audiences": [
     "api://AzureADTokenExchange"

@@ -31,3 +31,8 @@ output "website_storage_account_name" {
   description = "Storage account hosting the dev static website."
   value       = module.static_website.storage_account_name
 }
+
+output "simulate_endpoint" {
+  description = "HTTP endpoint the website button calls."
+  value       = "https://${module.function_app.function_app_default_hostname}/api/simulate"
+}

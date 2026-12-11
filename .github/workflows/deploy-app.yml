@@ -1,0 +1,33 @@
+name: Deploy App
+
+on:
+  push:
+    branches:
+      - development
+      - main
+    paths:
+      - "app/**"
+      - "web/**"
+      - ".github/workflows/deploy-app.yml"
+      - ".github/workflows/reusable-app.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-dev:
+    name: Deploy DEV
+    if: github.ref == 'refs/heads/development'
+    uses: ./.github/workflows/reusable-app.yml
+    with:
+      environment: dev
+
+  deploy-prd:
+    name: Deploy PRD
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/reusable-app.yml
+    with:
+      environment: prd

@@ -1,0 +1,10 @@
+# Model
+nflreadpy==0.1.5
+polars==2.2.0
+scipy==1.17.1
+numpy==2.4.6
+
+# Azure
+azure-functions==1.26.0
+azure-identity==1.27.1
+azure-storage-blob==12.31.1
